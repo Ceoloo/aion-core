@@ -123,11 +123,11 @@ export class HarnessExecutionAdapter implements ExecutionAdapter {
         executor: `${this.name}:${harnessId}`,
         error: {
           code: 'HARNESS_EXCEPTION',
-          message: err instanceof Error ? err.message : 'harness provider threw',
-          retryable: true,
+          message: 'harness provider threw; reconcile before resubmission',
+          retryable: false,
         },
         cost: { units: 0 },
-        metadata: { harnessId },
+        metadata: { harnessId, indeterminate: true, idempotencyKey: request.requestId },
       });
     }
 
@@ -141,6 +141,7 @@ export class HarnessExecutionAdapter implements ExecutionAdapter {
       // than retrying blindly. Reported as failed so no downstream treats it as
       // a success — but marked distinct.
       metadata.indeterminate = true;
+      metadata.reconciliationRequired = true;
       if (request.requestId !== undefined) metadata.idempotencyKey = request.requestId;
     }
 
@@ -170,9 +171,9 @@ export class HarnessExecutionAdapter implements ExecutionAdapter {
       error: {
         code: run.error?.code ?? defaultCode,
         message: run.error?.message ?? run.status,
-        // An indeterminate outcome is retryable — but only under the idempotency
-        // key (see metadata) so the retry reconciles rather than re-executes.
-        retryable: run.error?.retryable ?? run.status === 'indeterminate',
+        // A generic retry flag cannot guarantee same-key reconciliation.
+        // Unknown completion requires explicit reconciliation, not automatic retry.
+        retryable: run.status === 'indeterminate' ? false : (run.error?.retryable ?? false),
       },
       cost,
       metadata,
