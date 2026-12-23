@@ -137,7 +137,8 @@ describe('HarnessExecutionAdapter (ADR-011)', () => {
 
     expect(outcome.result?.status).toBe('failed'); // never a silent success
     expect(outcome.result?.error?.code).toBe('HARNESS_TRANSPORT_LOST');
-    expect(outcome.result?.error?.retryable).toBe(true);
+    expect(outcome.result?.error?.retryable).toBe(false);
+    expect(outcome.result?.metadata).toMatchObject({ reconciliationRequired: true });
     // Flagged so the ledger reconciles/cancels rather than blindly retrying.
     expect(outcome.result?.metadata).toMatchObject({ indeterminate: true });
     expect(outcome.result?.metadata.idempotencyKey).toBe(outcome.run.requestId);
