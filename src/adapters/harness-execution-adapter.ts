@@ -116,7 +116,7 @@ export class HarnessExecutionAdapter implements ExecutionAdapter {
     let run: HarnessRunResult;
     try {
       run = await this.provider.run(runRequest);
-    } catch (err) {
+    } catch {
       // Fail closed: a thrown provider error is a visible failed execution.
       return finish({
         status: 'failed',
