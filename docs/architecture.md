@@ -41,6 +41,9 @@ src/
 Proposed Sentinel authority contracts (policy kernel, identity, mission
 authority, capability grants) also live in `contracts/` and `policy/`. They are
 not wired in; see [sentinel-authority-contracts.md](sentinel-authority-contracts.md).
+The action contracts that build on them (signed envelope, approval binding,
+evidence ledger, secret broker) are in
+[sentinel-action-contracts.md](sentinel-action-contracts.md), also not wired in.
 
 ## Identifiers and traceability
 
