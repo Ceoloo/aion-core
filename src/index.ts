@@ -75,6 +75,12 @@ export {
   evaluateMissionAuthority,
   type MissionAuthorityDeps,
 } from './policy/mission-authority.js';
+export {
+  evaluateCapabilityGrant,
+  revokeCapabilityGrant,
+  type CapabilityGrantDeps,
+  type RevokeCapabilityGrantDeps,
+} from './policy/capability-grant.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';
