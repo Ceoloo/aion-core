@@ -38,6 +38,8 @@ export type {
   HarnessRunResult,
   HarnessUsage,
   HarnessId,
+  ModelProvider,
+  ModelProviderCall,
 } from './ports/index.js';
 
 // ── Policy layer ────────────────────────────────────────────────────────────
@@ -57,6 +59,22 @@ export {
   type RiskClassification,
   type RiskClassificationInput,
 } from './policy/risk-evaluator.js';
+
+// ── Model routing (ADR-017, unwired) ─────────────────────────────────────────
+export {
+  classifyInference,
+  routeModel,
+  type RouteModelInput,
+} from './policy/model-routing.js';
+export {
+  dispatchModelGenerate,
+  modelRouteTelemetry,
+  type ModelDispatchDeps,
+} from './execution/model-dispatch.js';
+export {
+  InMemoryModelProvider,
+  type InMemoryModelProviderConfig,
+} from './adapters/in-memory-model-provider.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';

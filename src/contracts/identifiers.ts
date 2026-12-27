@@ -36,6 +36,7 @@ export const ID_KIND = {
   WorkItemId: 'wit',
   RoomId: 'rom',
   RoomEntryId: 'rne',
+  RouteDecisionId: 'rtd',
 } as const;
 
 export type IdKind = keyof typeof ID_KIND;
@@ -113,6 +114,9 @@ export type RoomId = z.infer<typeof RoomId>;
 export const RoomEntryId = idSchema('RoomEntryId');
 export type RoomEntryId = z.infer<typeof RoomEntryId>;
 
+export const RouteDecisionId = idSchema('RouteDecisionId');
+export type RouteDecisionId = z.infer<typeof RouteDecisionId>;
+
 /**
  * Maps an ID kind to its branded runtime type. Used by {@link generateId} so a
  * single generator can mint any kind while preserving the brand.
@@ -137,6 +141,7 @@ export interface IdTypeMap {
   WorkItemId: WorkItemId;
   RoomId: RoomId;
   RoomEntryId: RoomEntryId;
+  RouteDecisionId: RouteDecisionId;
 }
 
 /**
@@ -177,3 +182,4 @@ export const newHandoffId = (): HandoffId => generateId('HandoffId');
 export const newWorkItemId = (): WorkItemId => generateId('WorkItemId');
 export const newRoomId = (): RoomId => generateId('RoomId');
 export const newRoomEntryId = (): RoomEntryId => generateId('RoomEntryId');
+export const newRouteDecisionId = (): RouteDecisionId => generateId('RouteDecisionId');

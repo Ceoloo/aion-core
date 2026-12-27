@@ -22,3 +22,7 @@ export type {
   HarnessUsage,
   HarnessId,
 } from './harness-execution-provider.js';
+export type {
+  ModelProvider,
+  ModelProviderCall,
+} from './model-provider.js';

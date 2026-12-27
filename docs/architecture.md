@@ -138,6 +138,11 @@ room cannot join or be admitted. Entering twice does not write a second
 presence row. `attention` is the short list: mentions, and handoffs addressed
 to that member.
 
+## Model routing
+
+Types and a pure routing function for `model.generate@1` (ADR-017). They are not
+wired in, and Core has no model client. See [model-routing.md](model-routing.md).
+
 ## Observability
 
 `EventEmitter` writes past-tense **facts** to an `EventSink`; `Telemetry` writes
