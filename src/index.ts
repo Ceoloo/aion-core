@@ -28,6 +28,9 @@ export type {
   RunRepository,
   EventSink,
   ApprovalStore,
+  EnvelopeSigner,
+  EnvelopeVerifier,
+  EnvelopeNonceStore,
   TelemetrySink,
   FeatureGate,
   FeatureGateContext,
@@ -81,6 +84,14 @@ export {
   type CapabilityGrantDeps,
   type RevokeCapabilityGrantDeps,
 } from './policy/capability-grant.js';
+
+// ── Sentinel action evaluators (RFC-SEC-005…010, proposed; unwired) ──────────
+export {
+  issueGovernedActionEnvelope,
+  verifyGovernedAction,
+  type IssueEnvelopeDeps,
+  type VerifyEnvelopeDeps,
+} from './policy/governed-action.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';

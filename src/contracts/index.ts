@@ -23,6 +23,8 @@ export * from './event.js';
 export * from './policy.js';
 export * from './policy-kernel.js';
 export * from './identity-registry.js';
+export * from './canonical-json.js';
+export * from './governed-action.js';
 export * from './provenance.js';
 export * from './authority.js';
 export * from './mission-authority.js';

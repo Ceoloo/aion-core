@@ -11,6 +11,11 @@ export type { WorkflowRepository } from './workflow-repository.js';
 export type { RunRepository } from './run-repository.js';
 export type { EventSink } from './event-sink.js';
 export type { ApprovalStore } from './approval-store.js';
+export type {
+  EnvelopeSigner,
+  EnvelopeVerifier,
+  EnvelopeNonceStore,
+} from './envelope-crypto.js';
 export type { TelemetrySink } from './telemetry-sink.js';
 export type { FeatureGate, FeatureGateContext } from './feature-gate.js';
 export type {
