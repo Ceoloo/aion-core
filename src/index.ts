@@ -101,6 +101,7 @@ export {
   type ApprovalEvaluatorDeps,
   type MissionApprovalDeps,
 } from './policy/approval-binding.js';
+export { checkEvidenceTrail } from './policy/evidence-ledger.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';
