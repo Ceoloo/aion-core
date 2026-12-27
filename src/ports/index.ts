@@ -22,3 +22,4 @@ export type {
   HarnessUsage,
   HarnessId,
 } from './harness-execution-provider.js';
+export type { CrmConnector } from './crm-connector.js';

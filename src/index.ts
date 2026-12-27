@@ -38,6 +38,7 @@ export type {
   HarnessRunResult,
   HarnessUsage,
   HarnessId,
+  CrmConnector,
 } from './ports/index.js';
 
 // ── Policy layer ────────────────────────────────────────────────────────────

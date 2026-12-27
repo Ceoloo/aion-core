@@ -35,6 +35,7 @@ src/
 ├── observability/   # Clock, TraceContext, Telemetry + in-memory sink
 ├── orchestration/   # run-context, lifecycle, Orchestrator, HarnessDesk, wiring
 ├── rooms/           # shared rooms: humans and agents, one timeline
+├── testing/         # `@aion/core/testing`: conformance suites for adapters
 └── index.ts         # the deliberate public API
 ```
 
@@ -137,6 +138,12 @@ join. A private room is invite-only. An agent whose tenant does not match the
 room cannot join or be admitted. Entering twice does not write a second
 presence row. `attention` is the short list: mentions, and handoffs addressed
 to that member.
+
+## CRM connectors
+
+`CrmConnector` is the port for an optional CRM product behind AION's own
+customer, lead, opportunity and activity records. It is a contract only; see
+[`crm-connector-contract.md`](crm-connector-contract.md).
 
 ## Observability
 
