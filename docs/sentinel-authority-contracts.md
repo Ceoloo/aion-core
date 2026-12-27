@@ -51,7 +51,7 @@ Where an RFC and existing code differ, the code was kept.
 | Agent record | `AgentActor` | `identityRecordFromAgentActor`; `owner` is free text, so a sponsor reference is supplied separately |
 | Mission scope and delegation | `DelegatedAuthority` | Embedded, with `authoritySubsumes`; budget, expiry and status become mandatory |
 | Data classification | `dataScopes`, `resourceDataClasses` | Reused; no classification scale exists, so none was invented |
-| Capability grant | `AutonomyGrant` | Different thing: an autonomy grant may waive an approval, a capability grant never does |
+| Capability grant | `AutonomyGrant` | Different thing: an autonomy grant may waive an approval, a capability grant never does. See [the gap matrix](autonomy-and-capability-grants.md) |
 
 ## What the caller must still provide
 
