@@ -25,6 +25,7 @@ export * from './policy-kernel.js';
 export * from './identity-registry.js';
 export * from './provenance.js';
 export * from './authority.js';
+export * from './mission-authority.js';
 export * from './approval.js';
 export * from './result.js';
 export * from './outcome.js';

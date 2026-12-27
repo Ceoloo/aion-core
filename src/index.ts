@@ -71,6 +71,10 @@ export {
   evaluateIdentity,
   type IdentityRegistryDeps,
 } from './policy/identity-registry.js';
+export {
+  evaluateMissionAuthority,
+  type MissionAuthorityDeps,
+} from './policy/mission-authority.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';
