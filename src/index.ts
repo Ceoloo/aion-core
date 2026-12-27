@@ -58,6 +58,16 @@ export {
   type RiskClassificationInput,
 } from './policy/risk-evaluator.js';
 
+// ── Sentinel authority evaluators (RFC-SEC-002…006, proposed; unwired) ───────
+export type { GovernanceLookup } from './policy/governance-support.js';
+export {
+  evaluatePolicyKernel,
+  kernelDecisionPermits,
+  mergeKernelObligations,
+  decisionForObligations,
+  type PolicyKernelDeps,
+} from './policy/policy-kernel.js';
+
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';
 export { InMemoryApprovalStore } from './approvals/in-memory-approval-store.js';

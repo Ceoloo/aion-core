@@ -21,6 +21,7 @@ export * from './mission.js';
 export * from './command.js';
 export * from './event.js';
 export * from './policy.js';
+export * from './policy-kernel.js';
 export * from './provenance.js';
 export * from './authority.js';
 export * from './approval.js';
