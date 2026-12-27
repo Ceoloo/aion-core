@@ -29,6 +29,7 @@ export * from './provenance.js';
 export * from './authority.js';
 export * from './mission-authority.js';
 export * from './approval.js';
+export * from './approval-binding.js';
 export * from './result.js';
 export * from './outcome.js';
 export * from './workflow.js';

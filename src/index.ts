@@ -92,6 +92,15 @@ export {
   type IssueEnvelopeDeps,
   type VerifyEnvelopeDeps,
 } from './policy/governed-action.js';
+export {
+  approversRequiredBy,
+  consumeActionApproval,
+  createMissionApprovalVerifier,
+  evaluateMissionApproval,
+  type ActionApprovalDeps,
+  type ApprovalEvaluatorDeps,
+  type MissionApprovalDeps,
+} from './policy/approval-binding.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';
