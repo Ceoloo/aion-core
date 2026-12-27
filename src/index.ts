@@ -31,6 +31,7 @@ export type {
   EnvelopeSigner,
   EnvelopeVerifier,
   EnvelopeNonceStore,
+  SecretBroker,
   TelemetrySink,
   FeatureGate,
   FeatureGateContext,
@@ -148,6 +149,12 @@ export {
   agentEnabledFlag,
   isAgentEnabled,
 } from './adapters/static-feature-gate.js';
+export {
+  InMemorySecretBroker,
+  SYNTHETIC_SECRET_PREFIX,
+  type InMemorySecretBrokerConfig,
+  type SyntheticSecret,
+} from './adapters/in-memory-secret-broker.js';
 export {
   InMemoryHarnessProvider,
   type InMemoryHarnessConfig,

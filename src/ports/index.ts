@@ -16,6 +16,7 @@ export type {
   EnvelopeVerifier,
   EnvelopeNonceStore,
 } from './envelope-crypto.js';
+export type { SecretBroker } from './secret-broker.js';
 export type { TelemetrySink } from './telemetry-sink.js';
 export type { FeatureGate, FeatureGateContext } from './feature-gate.js';
 export type {
