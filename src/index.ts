@@ -67,6 +67,10 @@ export {
   decisionForObligations,
   type PolicyKernelDeps,
 } from './policy/policy-kernel.js';
+export {
+  evaluateIdentity,
+  type IdentityRegistryDeps,
+} from './policy/identity-registry.js';
 
 // ── Approvals (human gate) ──────────────────────────────────────────────────
 export { ApprovalGate } from './approvals/approval-gate.js';
