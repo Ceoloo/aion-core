@@ -38,6 +38,10 @@ src/
 └── index.ts         # the deliberate public API
 ```
 
+Proposed Sentinel authority contracts (policy kernel, identity, mission
+authority, capability grants) also live in `contracts/` and `policy/`. They are
+not wired in; see [sentinel-authority-contracts.md](sentinel-authority-contracts.md).
+
 ## Identifiers and traceability
 
 Every identity is a **branded string** with a stable prefix (`run_…`, `cmd_…`,
