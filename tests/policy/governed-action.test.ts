@@ -184,6 +184,9 @@ describe('governed action envelope (AIO-169)', () => {
     const envelope = await issue(keys);
     const nonces = memoryNonces();
     expect(await verifyGovernedAction(ask(envelope, { payload: {} }), verifyDeps(keys, { nonces }))).toMatchObject({ allowed: false });
+    const late = new ManualClock(LATER);
+    const lateRequest = { ...rawRequest, actor: { ...rawRequest.actor, expiresAt: '2026-06-01T14:00:00.000Z' } };
+    expect(await verifyGovernedAction(ask(envelope, { request: lateRequest }), verifyDeps(keys, { nonces, clock: late }))).toMatchObject({ reasonCode: 'expired' });
     expect(await verifyGovernedAction(ask(envelope), verifyDeps(keys, { nonces }))).toMatchObject({ allowed: true });
 
     const clock = new ManualClock(NOW);
