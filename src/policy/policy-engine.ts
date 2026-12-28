@@ -203,12 +203,20 @@ export class PolicyEngine {
       );
     }
 
-    const requiresApproval = this.requiresApproval(riskLevel, command.capability);
+    const riskGate = this.requiresApproval(riskLevel, command.capability);
+    // The service catalog can demand a gate that risk alone does not. Runtime
+    // states it on the command; it can only add a gate, never remove one.
+    const requiresApproval = riskGate || command.metadata?.['approvalRequired'] === true;
+    const gateReason = riskGate
+      ? this.approvalReason(riskLevel, command.capability)
+      : `service catalog requires human approval: "${command.capability}"`;
     checks.push({
       kind: 'approval-requirement',
       passed: !requiresApproval,
       detail: requiresApproval
-        ? `risk ${riskLevel} requires a human gate`
+        ? riskGate
+          ? `risk ${riskLevel} requires a human gate`
+          : 'service catalog requires a human gate'
         : `risk ${riskLevel} does not require a human gate`,
     });
     if (requiresApproval) {
@@ -242,7 +250,7 @@ export class PolicyEngine {
       }
       return {
         decision: 'REQUIRE_APPROVAL',
-        reason: this.approvalReason(riskLevel, command.capability),
+        reason: gateReason,
         policyId: this.policyId,
         riskLevel,
         requiresApproval: true,
