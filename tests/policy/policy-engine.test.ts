@@ -167,4 +167,22 @@ describe('PolicyEngine', () => {
     expect(decision.decision).toBe('DENY');
     expect(decision.checks.find((c) => c.kind === 'tool')?.passed).toBe(false);
   });
+
+  describe('a service marked approvalRequired', () => {
+    const engine = new PolicyEngine(
+      { risk: { capabilityRisk: { 'crm.note.create': 'R1' } } },
+      { clock },
+    );
+    const actor = createHumanActor({ name: 'H', permissions: [capability('crm.note.create')] });
+    const decide = (metadata: Record<string, unknown>) =>
+      engine.evaluate({ ...command({ actor, capability: 'crm.note.create' }), metadata });
+
+    it('is gated even when its risk level alone is not', () => {
+      expect(decide({}).decision).toBe('ALLOW');
+      const decision = decide({ approvalRequired: true });
+      expect(decision.decision).toBe('REQUIRE_APPROVAL');
+      expect(decision.riskLevel).toBe('R1');
+      expect(decision.reason).toMatch(/service catalog/);
+    });
+  });
 });

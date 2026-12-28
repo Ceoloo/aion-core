@@ -15,6 +15,17 @@ import type { ApprovalId } from '../contracts/identifiers.js';
 export interface ApprovalStore {
   get(id: ApprovalId): Promise<ApprovalRequest | undefined>;
   save(request: ApprovalRequest): Promise<void>;
+  /**
+   * Atomically replace the stored request, but only while it still has
+   * `expectedStatus` and has not been consumed. Returns false, changing
+   * nothing, when it does not. Of several concurrent callers (also in different
+   * processes) exactly one gets true; that is what makes a decision final and
+   * an approval single-use.
+   */
+  compareAndSave(
+    request: ApprovalRequest,
+    expectedStatus: ApprovalStatus,
+  ): Promise<boolean>;
   /** List requests, optionally filtered by status (e.g. pending). */
   list(status?: ApprovalStatus): Promise<ApprovalRequest[]>;
 }
