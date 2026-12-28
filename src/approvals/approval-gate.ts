@@ -34,7 +34,11 @@ export class ApprovalGate {
   constructor(
     private readonly store: ApprovalStore,
     private readonly clock: Clock = systemClock,
-    /** `defaultTtlMs`: lifetime of a request that names no expiry of its own. */
+    /**
+     * `defaultTtlMs`: lifetime of a request that names no expiry of its own. A
+     * gate with one also refuses to grant or use a stored request without an
+     * expiry, because nobody can say it is still in time.
+     */
     private readonly options: { defaultTtlMs?: number } = {},
   ) {}
 
@@ -173,15 +177,16 @@ export class ApprovalGate {
   }
 
   /**
-   * A request without an expiry (stored before expiries were set) has no time
-   * limit. An expiry that cannot be read counts as passed: it fails safe.
+   * A request without an expiry (stored before expiries were set) counts as
+   * expired when this gate sets a lifetime, and has no time limit otherwise. An
+   * expiry that cannot be read counts as passed: it fails safe.
    */
   private assertNotExpired(request: ApprovalRequest): void {
-    if (request.expiresAt === undefined) return;
-    if (Date.parse(request.expiresAt) > this.clock.now().getTime()) return;
+    if (request.expiresAt === undefined && this.options.defaultTtlMs === undefined) return;
+    if (Date.parse(request.expiresAt ?? '') > this.clock.now().getTime()) return;
     throw new InvalidStateTransitionError(
       `approval "${request.approvalId}" has expired; submit the request again`,
-      { approvalId: request.approvalId, expiresAt: request.expiresAt },
+      { approvalId: request.approvalId, expiresAt: request.expiresAt ?? null },
     );
   }
 }

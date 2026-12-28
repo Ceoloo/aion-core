@@ -193,11 +193,13 @@ describe('ApprovalGate', () => {
   });
 
   it.each([
-    ['missing', undefined, 'granted'],
-    ['unreadable', 'not a date', 'refused'],
-  ])('handles a stored row whose expiry is %s', async (_name, expiresAt, outcome) => {
+    ['missing, on a gate with a lifetime', undefined, { defaultTtlMs: 60_000 }, 'refused'],
+    ['missing, on a gate without one', undefined, {}, 'granted'],
+    ['unreadable', 'not a date', { defaultTtlMs: 60_000 }, 'refused'],
+    ['unreadable, on a gate without a lifetime', 'not a date', {}, 'refused'],
+  ])('handles a stored row whose expiry is %s', async (_name, expiresAt, options, outcome) => {
     const store = new InMemoryApprovalStore();
-    const gate = new ApprovalGate(store, clock, { defaultTtlMs: 60_000 });
+    const gate = new ApprovalGate(store, clock, options);
     const { command, decision } = highRiskCommand();
     const req = await gate.request(command, newRunId(), decision);
     const { expiresAt: _dropped, ...old } = req;
@@ -207,7 +209,26 @@ describe('ApprovalGate', () => {
       approve: true,
       decidedBy: newActorId(),
     });
-    if (outcome === 'granted') expect((await attempt).status).toBe('granted');
-    else await expect(attempt).rejects.toBeInstanceOf(InvalidStateTransitionError);
+    if (outcome === 'granted') {
+      expect((await attempt).status).toBe('granted');
+      return;
+    }
+    await expect(attempt).rejects.toBeInstanceOf(InvalidStateTransitionError);
+    const rejected = await gate.decide({
+      approvalId: req.approvalId,
+      approve: false,
+      decidedBy: newActorId(),
+    });
+    expect(rejected.status).toBe('rejected');
+  });
+
+  it('refuses to use a stored grant without an expiry when the gate sets a lifetime', async () => {
+    const store = new InMemoryApprovalStore();
+    const { command, decision } = highRiskCommand();
+    const old = new ApprovalGate(store, clock);
+    const req = await old.request(command, newRunId(), decision);
+    await old.decide({ approvalId: req.approvalId, approve: true, decidedBy: newActorId() });
+    const gate = new ApprovalGate(store, clock, { defaultTtlMs: 60_000 });
+    await expect(gate.consume(req.approvalId)).rejects.toBeInstanceOf(InvalidStateTransitionError);
   });
 });
