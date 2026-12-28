@@ -17,6 +17,18 @@ export class InMemoryApprovalStore implements ApprovalStore {
     this.requests.set(request.approvalId, request);
   }
 
+  async compareAndSave(
+    request: ApprovalRequest,
+    expectedStatus: ApprovalStatus,
+  ): Promise<boolean> {
+    const stored = this.requests.get(request.approvalId);
+    if (!stored || stored.status !== expectedStatus || stored.consumedAt) {
+      return false;
+    }
+    this.requests.set(request.approvalId, request);
+    return true;
+  }
+
   async list(status?: ApprovalStatus): Promise<ApprovalRequest[]> {
     const all = [...this.requests.values()];
     return status ? all.filter((r) => r.status === status) : all;

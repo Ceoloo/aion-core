@@ -13,6 +13,7 @@ export type { EventSink } from './event-sink.js';
 export type { ApprovalStore } from './approval-store.js';
 export type { TelemetrySink } from './telemetry-sink.js';
 export type { FeatureGate, FeatureGateContext } from './feature-gate.js';
+export type { DispatchGuard, DispatchRefusal } from './dispatch-guard.js';
 export type {
   HarnessExecutionProvider,
   HarnessDescriptor,

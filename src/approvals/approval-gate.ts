@@ -34,6 +34,8 @@ export class ApprovalGate {
   constructor(
     private readonly store: ApprovalStore,
     private readonly clock: Clock = systemClock,
+    /** `defaultTtlMs`: lifetime of a request that names no expiry of its own. */
+    private readonly options: { defaultTtlMs?: number } = {},
   ) {}
 
   /** Create a pending gate for a paused run. */
@@ -47,6 +49,12 @@ export class ApprovalGate {
       expiresAt?: string;
     } = {},
   ): Promise<ApprovalRequest> {
+    const requestedAt = this.clock.now();
+    const expiresAt =
+      binding.expiresAt ??
+      (this.options.defaultTtlMs !== undefined
+        ? new Date(requestedAt.getTime() + this.options.defaultTtlMs).toISOString()
+        : undefined);
     const request: ApprovalRequest = {
       approvalId: newApprovalId(),
       runId,
@@ -54,19 +62,20 @@ export class ApprovalGate {
       ...(command.missionId ? { missionId: command.missionId } : {}),
       ...(binding.executionId ? { executionId: binding.executionId } : {}),
       ...(binding.tenantId ? { tenantId: binding.tenantId } : {}),
-      ...(binding.expiresAt ? { expiresAt: binding.expiresAt } : {}),
+      ...(expiresAt ? { expiresAt } : {}),
       command,
       riskLevel: decision.riskLevel,
       reason: decision.reason,
       status: 'pending',
-      requestedAt: this.clock.isoNow(),
+      requestedAt: requestedAt.toISOString(),
     };
     await this.store.save(request);
     return request;
   }
 
   /**
-   * Mark a granted approval as consumed after a successful gated execute.
+   * Mark a granted approval as consumed, immediately before the work it covers
+   * starts. Only one caller can succeed, and never after the expiry.
    * Replay of a consumed approvalId is DENY (Mission 003).
    */
   async consume(approvalId: ApprovalId): Promise<ApprovalRequest> {
@@ -89,11 +98,17 @@ export class ApprovalGate {
         { approvalId, consumedAt: existing.consumedAt },
       );
     }
+    this.assertNotExpired(existing);
     const updated: ApprovalRequest = {
       ...existing,
       consumedAt: this.clock.isoNow(),
     };
-    await this.store.save(updated);
+    if (!(await this.store.compareAndSave(updated, 'granted'))) {
+      throw new InvalidStateTransitionError(
+        `approval "${approvalId}" was already used`,
+        { approvalId },
+      );
+    }
     return updated;
   }
 
@@ -102,11 +117,11 @@ export class ApprovalGate {
   }
 
   /**
-   * Record a human decision on a pending gate. Returns the updated request.
-   * Throws if the gate is unknown, already decided, or if the approver is the
-   * run's own worker.
+   * Load the gate a decision is about, or throw if it cannot be decided: it is
+   * unknown, already decided, the approver is the run's own worker, or it is
+   * being granted after it expired. An expired gate can still be rejected.
    */
-  async decide(decision: ApprovalDecision): Promise<ApprovalRequest> {
+  async getDecidable(decision: ApprovalDecision): Promise<ApprovalRequest> {
     const existing = await this.store.get(decision.approvalId);
     if (!existing) {
       throw new NotFoundError(
@@ -130,6 +145,17 @@ export class ApprovalGate {
       );
     }
 
+    if (decision.approve) this.assertNotExpired(existing);
+    return existing;
+  }
+
+  /**
+   * Record a human decision on a pending gate. Returns the updated request.
+   * Throws as {@link getDecidable} does, and when another decision got there
+   * first: of several concurrent decisions exactly one is recorded.
+   */
+  async decide(decision: ApprovalDecision): Promise<ApprovalRequest> {
+    const existing = await this.getDecidable(decision);
     const updated: ApprovalRequest = {
       ...existing,
       status: decision.approve ? 'granted' : 'rejected',
@@ -137,7 +163,25 @@ export class ApprovalGate {
       decidedBy: decision.decidedBy,
       ...(decision.note ? { note: decision.note } : {}),
     };
-    await this.store.save(updated);
+    if (!(await this.store.compareAndSave(updated, 'pending'))) {
+      throw new InvalidStateTransitionError(
+        `approval "${decision.approvalId}" is already decided`,
+        { approvalId: decision.approvalId },
+      );
+    }
     return updated;
+  }
+
+  /**
+   * A request without an expiry (stored before expiries were set) has no time
+   * limit. An expiry that cannot be read counts as passed: it fails safe.
+   */
+  private assertNotExpired(request: ApprovalRequest): void {
+    if (request.expiresAt === undefined) return;
+    if (Date.parse(request.expiresAt) > this.clock.now().getTime()) return;
+    throw new InvalidStateTransitionError(
+      `approval "${request.approvalId}" has expired; submit the request again`,
+      { approvalId: request.approvalId, expiresAt: request.expiresAt },
+    );
   }
 }

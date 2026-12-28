@@ -31,6 +31,8 @@ export type {
   TelemetrySink,
   FeatureGate,
   FeatureGateContext,
+  DispatchGuard,
+  DispatchRefusal,
   HarnessExecutionProvider,
   HarnessDescriptor,
   HarnessEnvRef,
