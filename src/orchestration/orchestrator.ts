@@ -16,6 +16,7 @@ import type { ExecutionRequest } from '../execution/execution-adapter.js';
 import type { ApprovalGate } from '../approvals/approval-gate.js';
 import type { RunRepository } from '../ports/run-repository.js';
 import type { FeatureGate, FeatureGateContext } from '../ports/feature-gate.js';
+import type { DispatchGuard, DispatchRefusal } from '../ports/dispatch-guard.js';
 import { resolveEnabled, agentEnabledFlag } from '../adapters/static-feature-gate.js';
 import type { AgentActor } from '../contracts/actor.js';
 import type { EventEmitter } from '../events/event-emitter.js';
@@ -47,6 +48,12 @@ export interface OrchestratorDeps {
    * unchanged.
    */
   featureGate?: FeatureGate;
+  /**
+   * Re-checks, against the host's current records, that the authority a command
+   * was submitted with still stands: before a human gate opens, when a human
+   * approves, and again before every dispatch. Fails closed. When omitted, no re-check happens.
+   */
+  dispatchGuard?: DispatchGuard;
 }
 
 /**
@@ -65,6 +72,8 @@ export interface OrchestrationResult {
   result?: ExecutionResult;
   approval?: ApprovalRequest;
   outcomeReference?: OutcomeReference;
+  /** Set when cleared work was refused because its authority no longer stands. */
+  refusal?: DispatchRefusal;
 }
 
 /**
@@ -126,6 +135,10 @@ export class Orchestrator {
     }
 
     if (decision.decision === 'REQUIRE_APPROVAL') {
+      const refusal = await this.askGuard(command, true);
+      if (refusal) {
+        return this.finishRefused(ctx, decision, refusal, 'not_required', received.eventId);
+      }
       return this.pauseForApproval(ctx, decision, received.eventId);
     }
 
@@ -149,9 +162,16 @@ export class Orchestrator {
 
   /**
    * Resume a paused run after a human decision. Approval resumes the ORIGINAL
-   * run — no second, unrelated execution is created.
+   * run — no second, unrelated execution is created. Of several concurrent
+   * decisions one wins; the others throw InvalidStateTransitionError.
    */
   async resume(decision: ApprovalDecision): Promise<OrchestrationResult> {
+    const pending = await this.deps.approvalGate.getDecidable(decision);
+    // Ask before recording anything: if the check itself fails, the gate stays
+    // pending and the approver can try again.
+    const refusal = decision.approve
+      ? await this.deps.dispatchGuard?.check(pending.command, { gated: true })
+      : undefined;
     const approval = await this.deps.approvalGate.decide(decision);
     const run = await this.deps.runRepository.get(approval.runId);
     if (!run) {
@@ -196,6 +216,11 @@ export class Orchestrator {
       trace: ctx.trace,
       payload: { approvalId: approval.approvalId, decidedBy: decision.decidedBy },
     });
+    if (refusal) {
+      // Spend the approval, so it cannot be used if the authority comes back.
+      await this.deps.approvalGate.consume(approval.approvalId);
+      return this.finishRefused(ctx, policyDecision, refusal, 'approved', granted.eventId);
+    }
     ctx.run = await this.saveRun(
       transitionRun(ctx.run, 'approved', this.clock),
     );
@@ -206,7 +231,7 @@ export class Orchestrator {
       riskLevel: approval.riskLevel,
       approvalState: 'approved',
     });
-    return this.execute(ctx, policyDecision, 'approved', granted.eventId);
+    return this.execute(ctx, policyDecision, 'approved', granted.eventId, approval);
   }
 
   /** Look up a run by id. */
@@ -397,13 +422,102 @@ export class Orchestrator {
     return { status: 'denied', run: ctx.run, command: ctx.command, decision };
   }
 
+  /** End a run whose authority was withdrawn. It was never dispatched. */
+  private async finishRefused(
+    ctx: RunContext,
+    prior: PolicyDecision,
+    refusal: DispatchRefusal,
+    approvalState: ApprovalState,
+    causationId: EventId,
+  ): Promise<OrchestrationResult> {
+    const decision: PolicyDecision = {
+      decision: 'DENY',
+      reason: refusal.reason,
+      policyId: 'dispatch-guard',
+      riskLevel: prior.riskLevel,
+      requiresApproval: false,
+      checks: [],
+      evaluatedAt: this.clock.isoNow(),
+    };
+    await this.deps.events.emit({
+      type: 'policy.denied',
+      trace: ctx.trace,
+      causationId,
+      payload: {
+        reason: refusal.reason,
+        code: refusal.code,
+        policyId: decision.policyId,
+      },
+    });
+    ctx.run = await this.saveRun(transitionRun(ctx.run, 'denied', this.clock));
+    await this.deps.telemetry.record({
+      operation: 'policy.evaluate',
+      status: 'denied',
+      trace: ctx.trace,
+      decision: decision.decision,
+      riskLevel: decision.riskLevel,
+      approvalState,
+      metadata: { refusal: refusal.code },
+    });
+    return {
+      status: 'denied',
+      run: ctx.run,
+      command: ctx.command,
+      decision,
+      refusal,
+    };
+  }
+
+  /**
+   * The last step before work starts: use up the approval, then ask the guard.
+   * The run is still `evaluating` or `approved` here, so `executing` keeps
+   * meaning "may have been dispatched" and a refused run provably was not.
+   */
+  private async clearForDispatch(
+    command: Command,
+    approval: ApprovalRequest | undefined,
+  ): Promise<DispatchRefusal | undefined> {
+    if (approval) {
+      try {
+        await this.deps.approvalGate.consume(approval.approvalId);
+      } catch (err) {
+        if (!isAionError(err)) throw err;
+        return {
+          code: 'approval_not_usable',
+          reason: 'the approval expired or was already used',
+        };
+      }
+    }
+    return this.askGuard(command, approval !== undefined);
+  }
+
+  private async askGuard(
+    command: Command,
+    gated: boolean,
+  ): Promise<DispatchRefusal | undefined> {
+    try {
+      return await this.deps.dispatchGuard?.check(command, { gated });
+    } catch {
+      return {
+        code: 'dispatch_check_failed',
+        reason: 'the authority for this action could not be confirmed',
+      };
+    }
+  }
+
   /** Route to an adapter and run the work, normalizing every outcome. */
   private async execute(
     ctx: RunContext,
     decision: PolicyDecision,
     approvalState: ApprovalState,
     causationId: EventId,
+    approval?: ApprovalRequest,
   ): Promise<OrchestrationResult> {
+    const refusal = await this.clearForDispatch(ctx.command, approval);
+    if (refusal) {
+      return this.finishRefused(ctx, decision, refusal, approvalState, causationId);
+    }
+
     const request: ExecutionRequest = {
       runId: ctx.run.runId,
       requestId: ctx.run.requestId,

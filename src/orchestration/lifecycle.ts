@@ -12,6 +12,7 @@ import type { Clock } from '../observability/clock.js';
  *
  *   created ─▶ evaluating ─┬─▶ denied
  *                          ├─▶ awaiting_approval ─┬─▶ approved ─▶ executing
+ *                          │                      │            └─▶ denied
  *                          │                      └─▶ denied
  *                          └─▶ executing ─┬─▶ completed
  *                                         └─▶ failed
@@ -23,7 +24,8 @@ const LEGAL_TRANSITIONS: Record<RunState, readonly RunState[]> = {
   created: ['evaluating', 'cancelled'],
   evaluating: ['denied', 'awaiting_approval', 'executing', 'failed', 'cancelled'],
   awaiting_approval: ['approved', 'denied', 'cancelled'],
-  approved: ['executing', 'failed', 'cancelled'],
+  // `approved` → `denied`: authority was withdrawn before the work started.
+  approved: ['executing', 'denied', 'failed', 'cancelled'],
   executing: ['completed', 'failed'],
   completed: [],
   failed: [],

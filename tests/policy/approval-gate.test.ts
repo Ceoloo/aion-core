@@ -109,4 +109,105 @@ describe('ApprovalGate', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it('lets exactly one of many concurrent decisions win', async () => {
+    const gate = new ApprovalGate(new InMemoryApprovalStore(), clock);
+    const { command, decision } = highRiskCommand();
+    const req = await gate.request(command, newRunId(), decision);
+    const settled = await Promise.allSettled(
+      Array.from({ length: 10 }, (_, i) =>
+        gate.decide({
+          approvalId: req.approvalId,
+          approve: i % 2 === 0,
+          decidedBy: newActorId(),
+        }),
+      ),
+    );
+    const won = settled.filter((s) => s.status === 'fulfilled');
+    expect(won).toHaveLength(1);
+    for (const s of settled) {
+      if (s.status === 'rejected') {
+        expect(s.reason).toBeInstanceOf(InvalidStateTransitionError);
+      }
+    }
+    expect(await gate.get(req.approvalId)).toEqual(
+      (won[0] as PromiseFulfilledResult<unknown>).value,
+    );
+  });
+
+  it('consumes a granted approval once, also concurrently', async () => {
+    const gate = new ApprovalGate(new InMemoryApprovalStore(), clock);
+    const { command, decision } = highRiskCommand();
+    const req = await gate.request(command, newRunId(), decision);
+    await gate.decide({ approvalId: req.approvalId, approve: true, decidedBy: newActorId() });
+    const settled = await Promise.allSettled(
+      Array.from({ length: 5 }, () => gate.consume(req.approvalId)),
+    );
+    expect(settled.filter((s) => s.status === 'fulfilled')).toHaveLength(1);
+    expect((await gate.get(req.approvalId))?.consumedAt).toBeDefined();
+  });
+
+  it('gives new requests the configured lifetime, unless one is supplied', async () => {
+    const c = new ManualClock();
+    const gate = new ApprovalGate(new InMemoryApprovalStore(), c, { defaultTtlMs: 60_000 });
+    const { command, decision } = highRiskCommand();
+    const req = await gate.request(command, newRunId(), decision);
+    expect(Date.parse(req.expiresAt!) - Date.parse(req.requestedAt)).toBe(60_000);
+    const own = new Date(c.now().getTime() + 5_000).toISOString();
+    const explicit = await gate.request(command, newRunId(), decision, { expiresAt: own });
+    expect(explicit.expiresAt).toBe(own);
+    const none = await new ApprovalGate(new InMemoryApprovalStore(), c).request(
+      command,
+      newRunId(),
+      decision,
+    );
+    expect(none.expiresAt).toBeUndefined();
+  });
+
+  it('refuses to grant an expired request but still lets a human reject it', async () => {
+    const c = new ManualClock();
+    const gate = new ApprovalGate(new InMemoryApprovalStore(), c, { defaultTtlMs: 60_000 });
+    const { command, decision } = highRiskCommand();
+    const req = await gate.request(command, newRunId(), decision);
+    c.advance(60_000);
+    await expect(
+      gate.decide({ approvalId: req.approvalId, approve: true, decidedBy: newActorId() }),
+    ).rejects.toBeInstanceOf(InvalidStateTransitionError);
+    expect((await gate.get(req.approvalId))?.status).toBe('pending');
+    const rejected = await gate.decide({
+      approvalId: req.approvalId,
+      approve: false,
+      decidedBy: newActorId(),
+    });
+    expect(rejected.status).toBe('rejected');
+  });
+
+  it('refuses to use a grant that expired after the decision', async () => {
+    const c = new ManualClock();
+    const gate = new ApprovalGate(new InMemoryApprovalStore(), c, { defaultTtlMs: 60_000 });
+    const { command, decision } = highRiskCommand();
+    const req = await gate.request(command, newRunId(), decision);
+    await gate.decide({ approvalId: req.approvalId, approve: true, decidedBy: newActorId() });
+    c.advance(60_000);
+    await expect(gate.consume(req.approvalId)).rejects.toBeInstanceOf(InvalidStateTransitionError);
+  });
+
+  it.each([
+    ['missing', undefined, 'granted'],
+    ['unreadable', 'not a date', 'refused'],
+  ])('handles a stored row whose expiry is %s', async (_name, expiresAt, outcome) => {
+    const store = new InMemoryApprovalStore();
+    const gate = new ApprovalGate(store, clock, { defaultTtlMs: 60_000 });
+    const { command, decision } = highRiskCommand();
+    const req = await gate.request(command, newRunId(), decision);
+    const { expiresAt: _dropped, ...old } = req;
+    await store.save({ ...old, ...(expiresAt ? { expiresAt } : {}) });
+    const attempt = gate.decide({
+      approvalId: req.approvalId,
+      approve: true,
+      decidedBy: newActorId(),
+    });
+    if (outcome === 'granted') expect((await attempt).status).toBe('granted');
+    else await expect(attempt).rejects.toBeInstanceOf(InvalidStateTransitionError);
+  });
 });

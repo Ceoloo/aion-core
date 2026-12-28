@@ -7,6 +7,7 @@ import { Telemetry } from '../observability/telemetry.js';
 import type { Clock } from '../observability/clock.js';
 import { systemClock } from '../observability/clock.js';
 import type { FeatureGate } from '../ports/feature-gate.js';
+import type { DispatchGuard } from '../ports/dispatch-guard.js';
 
 import { InMemoryRunRepository } from '../adapters/in-memory-run-repository.js';
 import { InMemoryMissionRepository } from '../adapters/in-memory-mission-repository.js';
@@ -28,6 +29,8 @@ export interface ControlPlaneConfig {
    * no kill-switch consult happens and behaviour is unchanged.
    */
   featureGate?: FeatureGate;
+  /** Optional last check that a command's authority still stands. */
+  dispatchGuard?: DispatchGuard;
 }
 
 /**
@@ -86,6 +89,7 @@ export function createInMemoryControlPlane(
     telemetry,
     clock,
     ...(config.featureGate ? { featureGate: config.featureGate } : {}),
+    ...(config.dispatchGuard ? { dispatchGuard: config.dispatchGuard } : {}),
   });
 
   const missionOrchestrator = new MissionOrchestrator({
